@@ -240,10 +240,11 @@ html[data-theme="dark"] .spread-left { background: #100e14; }
 }
 .spread-text {
   margin: 0;
+  font-family: "Libre Baskerville", "Noto Serif", Georgia, "Palatino Linotype", "Times New Roman", serif;
   font-size: var(--font-pt);
   line-height: var(--lh);
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   word-break: keep-all;
 }
 .word-tok {
@@ -282,6 +283,7 @@ html[data-theme="dark"] .spread-left { background: #100e14; }
   display: block;
 }
 .page-card .text-body {
+  font-family: "Libre Baskerville", "Noto Serif", Georgia, "Palatino Linotype", "Times New Roman", serif;
   font-size: calc(var(--font-pt) * 0.72);
   line-height: var(--lh);
   font-weight: 700;
@@ -332,7 +334,12 @@ html[data-theme="dark"] .spread-left { background: #100e14; }
   font-weight: 700;
   color: var(--muted);
 }
-.scroll-text { font-size: 17px; font-weight: 600; line-height: 1.5; }
+.scroll-text {
+  font-family: "Libre Baskerville", "Noto Serif", Georgia, "Palatino Linotype", "Times New Roman", serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.55;
+}
 .scroll-sid { font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
 
 /* BOTTOMBAR */
@@ -547,3 +554,38 @@ html[data-theme="dark"] .spread-left { background: #100e14; }
 @media (max-width: 980px) {
   .brand { display: none; }
 }
+
+/* Vocabulary Modal & Korean+English Popup */
+.vocab-dialog { width: min(720px, 96vw); max-height: 82vh; }
+.vocab-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vocab-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.vocab-word {
+  font-family: "Libre Baskerville", "Noto Serif", Georgia, serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.vocab-pos { font-size: 11.5px; color: var(--muted); font-style: italic; margin-left: 6px; }
+.vocab-ko { font-size: 14px; font-weight: 800; color: var(--accent); }
+.vocab-en { font-size: 13px; color: var(--ink); opacity: 0.9; line-height: 1.4; }
+.vocab-actions { display: flex; gap: 6px; align-items: center; }
+.vocab-mini-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vocab-mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+.wp-ko { font-size: 15px; font-weight: 800; color: var(--accent); margin-bottom: 3px; }

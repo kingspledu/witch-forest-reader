@@ -1,4 +1,6 @@
 let SCENES = [];
+let VOCAB = [];
+let VOCAB_MAP = new Map();
 let AVAILABLE = new Set();
 let BOOKMARKS = new Set();
 let current = 0;
@@ -58,12 +60,17 @@ function applyPrefsUI() {
 
 async function init() {
   loadPrefs();
-  const [scenesRes, availRes] = await Promise.all([
+  const [scenesRes, availRes, vocabRes] = await Promise.all([
     fetch('data/scenes.json').then(r => r.json()),
-    fetch('data/available_images.json').then(r => r.json()).catch(() => ({ scenes: [] }))
+    fetch('data/available_images.json').then(r => r.json()).catch(() => ({ scenes: [] })),
+    fetch('data/vocab.json').then(r => r.json()).catch(() => ({ words: [] }))
   ]);
   SCENES = scenesRes.scenes;
   AVAILABLE = new Set(availRes.scenes || []);
+  VOCAB = vocabRes.words || [];
+  VOCAB_MAP = new Map(VOCAB.map(v => [v.word.toLowerCase(), v]));
+  $('vocabCount').textContent = VOCAB.length;
+  renderVocab('');
 
   $('totalIdx').textContent = SCENES.length;
   $('sceneSlider').max = SCENES.length;
@@ -285,16 +292,24 @@ function stopAutoRead() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 
-// WORD POPUP + LIVE DEFINITION
+// WORD POPUP + INSTANT VOCAB LOOKUP (KO + EN)
 async function showWord(word) {
+  const lower = word.toLowerCase();
+  const baseMatch = VOCAB_MAP.get(lower)
+    || VOCAB_MAP.get(lower.replace(/(ed|ing|es|s)$/, ''))
+    || VOCAB_MAP.get(lower.replace(/ied$/, 'y'));
+
   $('wpWord').textContent = word;
+  $('wpKo').textContent = baseMatch ? `${baseMatch.ko} (${baseMatch.pos})` : '';
   $('wpPhonetic').textContent = '';
-  $('wpDef').textContent = '뜻을 불러오는 중...';
+  $('wpDef').textContent = baseMatch ? baseMatch.en : '뜻을 불러오는 중...';
   $('wpDict').href = `https://en.dict.naver.com/#/search?query=${encodeURIComponent(word)}`;
   $('wordPopup').classList.add('open');
 
+  if (baseMatch) return;
+
   try {
-    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(lower)}`);
     if (!res.ok) throw new Error('not found');
     const data = await res.json();
     const entry = data[0];
@@ -305,6 +320,42 @@ async function showWord(word) {
   } catch (e) {
     $('wpDef').textContent = '네이버 사전에서 뜻을 확인하세요.';
   }
+}
+
+function renderVocab(q) {
+  const box = $('vocabList');
+  const query = q.trim().toLowerCase();
+  const list = query
+    ? VOCAB.filter(v => v.word.toLowerCase().includes(query) || v.ko.toLowerCase().includes(query) || v.en.toLowerCase().includes(query))
+    : VOCAB;
+  if (list.length === 0) {
+    box.innerHTML = `<p class="muted-msg">"${q}" 단어가 없습니다.</p>`;
+    return;
+  }
+  box.innerHTML = list.map(v => {
+    const idx = SCENES.findIndex(s => s.scene_id === v.scene);
+    return `
+      <div class="vocab-item">
+        <div class="vocab-head">
+          <div><span class="vocab-word">${v.word}</span><span class="vocab-pos">${v.pos}</span></div>
+          <div class="vocab-actions">
+            <button class="vocab-mini-btn" data-speak="${v.word}">🔊 발음</button>
+            ${idx >= 0 ? `<button class="vocab-mini-btn" data-vjump="${idx}">${v.scene} 보기 ↗</button>` : ''}
+          </div>
+        </div>
+        <div class="vocab-ko">${v.ko}</div>
+        <div class="vocab-en">${v.en}</div>
+      </div>
+    `;
+  }).join('');
+  box.querySelectorAll('[data-speak]').forEach(b => b.addEventListener('click', () => speakSentence(b.dataset.speak)));
+  box.querySelectorAll('[data-vjump]').forEach(b => b.addEventListener('click', () => {
+    stopAutoRead();
+    current = parseInt(b.dataset.vjump, 10);
+    setMode('landscape');
+    render();
+    $('vocabModal').classList.remove('open');
+  }));
 }
 
 // SEARCH
@@ -377,9 +428,18 @@ function bindEvents() {
   $('searchModal').addEventListener('click', e => { if (e.target === $('searchModal')) $('searchModal').classList.remove('open'); });
   $('searchInput').addEventListener('input', e => runSearch(e.target.value));
 
-  // Audio
+  // Audio & Vocab & Quick Font Size
   $('audioBtn').addEventListener('click', () => autoReading ? stopAutoRead() : startAutoRead());
   $('inlineAudioBtn').addEventListener('click', () => { stopAutoRead(); speakSentence(SCENES[current].text); });
+  $('vocabBtn').addEventListener('click', () => {
+    $('vocabModal').classList.add('open');
+    setTimeout(() => $('vocabSearchInput').focus(), 50);
+  });
+  $('closeVocab').addEventListener('click', () => $('vocabModal').classList.remove('open'));
+  $('vocabModal').addEventListener('click', e => { if (e.target === $('vocabModal')) $('vocabModal').classList.remove('open'); });
+  $('vocabSearchInput').addEventListener('input', e => renderVocab(e.target.value));
+  $('quickFontPlus').addEventListener('click', () => { fontPt = Math.min(70, fontPt + 4); applyPrefsUI(); savePrefs(); });
+  $('quickFontMinus').addEventListener('click', () => { fontPt = Math.max(16, fontPt - 4); applyPrefsUI(); savePrefs(); });
 
   // Settings
   $('settingsBtn').addEventListener('click', () => $('settingsPanel').classList.toggle('open'));
@@ -421,6 +481,7 @@ function bindEvents() {
       $('tocDrawer').classList.remove('open');
       $('settingsPanel').classList.remove('open');
       $('searchModal').classList.remove('open');
+      $('vocabModal').classList.remove('open');
       $('wordPopup').classList.remove('open');
     }
   });
